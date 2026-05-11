@@ -1,0 +1,35 @@
+[project]
+name = "semantic-model-diff"
+version = "0.2.1"
+description = "A powerful 'git diff' tool for language models, providing deep behavioral and structural analysis between fine-tuned and base models."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/pratikbhande/Semantic-Diff"
+Repository = "https://github.com/pratikbhande/Semantic-Diff"
+
+[project.optional-dependencies]
+full = [
+  "transformers>=4.40", "torch", "peft", "bitsandbytes",
+  "sentence-transformers", "faiss-cpu", "safetensors",
+  "huggingface_hub", "numpy", "structlog", "rich",
+  "click", "pydantic>=2", "pydantic-settings",
+  "jinja2", "sqlalchemy", "python-dotenv",
+  "psutil", "scipy",
+]
+ui = ["gradio>=4.0"]
+dev = ["pytest", "pytest-asyncio", "pytest-timeout", 
+       "pytest-cov", "ruff", "mypy", "httpx"]
+
+[project.scripts]
+semantic-diff = "semantic_diff.cli:cli"
+
+[project.entry-points."semantic_diff.dimensions"]
+# Built-ins auto-registered via probe_bank
+
+[tool.setuptools.packages.find]
+include = ["semantic_diff*"]

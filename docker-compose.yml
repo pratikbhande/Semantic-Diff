@@ -1,0 +1,26 @@
+services:
+  cli:
+    build: {context: ., dockerfile: docker/Dockerfile}
+    volumes: 
+      - model_cache:/root/.cache/huggingface
+      - sd_cache:/root/.cache/semantic_diff
+      - ./reports:/app/reports
+    deploy: 
+      resources: 
+        limits: 
+          memory: 14G
+    
+  ui:
+    build: {context: ., dockerfile: docker/Dockerfile.ui}
+    ports: ["7860:7860"]
+    volumes: 
+      - model_cache:/root/.cache/huggingface
+      - sd_cache:/root/.cache/semantic_diff
+    deploy: 
+      resources: 
+        limits: 
+          memory: 14G
+
+volumes: 
+  model_cache: {}
+  sd_cache: {}

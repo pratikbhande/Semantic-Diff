@@ -1,0 +1,7 @@
+FROM python:3.11-slim
+WORKDIR /app
+COPY pyproject.toml .
+RUN pip install --no-cache-dir -e ".[ui,full]"
+COPY semantic_diff/ semantic_diff/
+EXPOSE 7860
+CMD ["python", "-m", "semantic_diff.ui.app"]

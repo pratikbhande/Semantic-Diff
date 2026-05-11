@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Semantic Diff Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 20px; background: #f8f9fa; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        h1, h2 { color: #111; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 1px solid #eee; padding-bottom: 20px; }
+        .metrics { display: flex; gap: 20px; margin-bottom: 30px; }
+        .metric-card { flex: 1; padding: 20px; border-radius: 8px; background: #f8f9fa; border: 1px solid #e9ecef; }
+        .metric-value { font-size: 24px; font-weight: bold; margin-top: 10px; }
+        .improved { color: #28a745; }
+        .degraded { color: #dc3545; }
+        .chart-container { position: relative; height: 500px; width: 100%; margin-bottom: 40px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+        .badge-major { background: #ffeeba; color: #856404; }
+        .badge-significant { background: #b8daff; color: #004085; }
+        .badge-minor { background: #e2e3e5; color: #383d41; }
+        .badge-negligible { background: #f8f9fa; color: #6c757d; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>Semantic Diff Report</h1>
+                <p><strong>Base Model:</strong> {{ report.base_model_id }}</p>
+                <p><strong>Finetuned Model:</strong> {{ report.finetuned_model_id }}</p>
+            </div>
+            <div style="text-align: right">
+                <p>Generated at: {{ report.generated_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                <p>Probes Run: {{ report.total_probes_run }} | Runtime: {{ "%.1f"|format(report.total_runtime_seconds) }}s</p>
+                <button onclick="window.print()" style="padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Export PDF</button>
+            </div>
+        </div>
+
+        <div class="metrics">
+            <div class="metric-card">
+                <div>Net Assessment</div>
+                <div class="metric-value {% if report.net_assessment == 'improved' %}improved{% elif report.net_assessment == 'degraded' %}degraded{% endif %}">
+                    {{ report.net_assessment|upper }}
+                </div>
+            </div>
+            <div class="metric-card">
+                <div>Overall Capability Shift</div>
+                <div class="metric-value {% if report.overall_score_delta > 0 %}improved{% else %}degraded{% endif %}">
+                    {{ "%+.1f"|format(report.overall_score_delta * 100) }}%
+                </div>
+            </div>
+        </div>
+
+        <h2>Capability Radar</h2>
+        <div class="chart-container">
+            <canvas id="radarChart"></canvas>
+        </div>
+
+        <h2>Detailed Changes</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Dimension</th>
+                    <th>Base Score</th>
+                    <th>Tuned Score</th>
+                    <th>Delta</th>
+                    <th>Significance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dim in report.dimension_scores %}
+                <tr>
+                    <td><strong>{{ dim.dimension }}</strong></td>
+                    <td>{{ "%.3f"|format(dim.base_score) }}</td>
+                    <td>{{ "%.3f"|format(dim.finetuned_score) }}</td>
+                    <td class="{% if dim.delta > 0 %}improved{% elif dim.delta < 0 %}degraded{% endif %}">
+                        {{ "%+.3f"|format(dim.delta) }}
+                    </td>
+                    <td><span class="badge badge-{{ dim.significance }}">{{ dim.significance|upper }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        {% if report.weight_deltas %}
+        <h2>Weight Analysis (Top 5 Changed Layers)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Layer Name</th>
+                    <th>L2 Norm Delta</th>
+                    <th>Cosine Similarity</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in report.weight_deltas[:5] %}
+                <tr>
+                    <td>{{ w.layer_name }}</td>
+                    <td>{{ "%.3f"|format(w.l2_norm_delta) }}</td>
+                    <td>{{ "%.3f"|format(w.cosine_similarity) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+
+    <script>
+        const ctx = document.getElementById('radarChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: {{ labels_json|safe }},
+                datasets: [{
+                    label: 'Base Model',
+                    data: {{ base_data_json|safe }},
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    pointBackgroundColor: 'rgba(54, 162, 235, 1)',
+                }, {
+                    label: 'Finetuned Model',
+                    data: {{ tuned_data_json|safe }},
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    pointBackgroundColor: 'rgba(255, 99, 132, 1)',
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        angleLines: { display: true },
+                        suggestedMin: 0,
+                        suggestedMax: 1
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
