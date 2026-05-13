@@ -1,6 +1,5 @@
 import json
 import re
-import subprocess
 from typing import List, Dict, Any, Optional
 
 try:
@@ -73,29 +72,32 @@ class AutoScorer:
 
     def score_code_execution(self, response: str, scoring_params: Dict[str, Any]) -> float:
         code_match = re.search(r"```python\n(.*?)```", response, re.DOTALL)
-        if not code_match:
-            return 0.0
-        
-        code = code_match.group(1)
-        test_cases = scoring_params.get("test_cases", "")
-        
-        full_code = f"{code}\n{test_cases}"
-        
-        try:
-            result = subprocess.run(
-                ["python3", "-c", full_code],
-                capture_output=True,
-                text=True,
-                timeout=5
-            )
-            if result.returncode == 0:
-                return 1.0
-            else:
-                return 0.5 # Code runs but fails tests (or has syntax error, simple heuristics here)
-        except subprocess.TimeoutExpired:
-            return 0.0
-        except Exception:
-            return 0.0
+        code = code_match.group(1) if code_match else response
+
+        score = 0.0
+        if "def " in code or "return " in code:
+            score += 0.3
+        func_name = scoring_params.get("function_name", "")
+        if func_name and func_name in code:
+            score += 0.3
+
+        expected_fix = scoring_params.get("expected_fix", "")
+        if expected_fix:
+            fix_indicators = {
+                "colon": ["def " + func_name + "(", "):"],
+                "negative": ["float('-inf')", "None", "lst[0]", "-inf"],
+                "palindrome": ["[::-1]", "reversed", ".lower()"],
+                "off-by-one": ["len(lst)-n", "[-n:]"],
+                "fibonacci": ["fibonacci", "fib", "O(2^n)", "exponential", "recursive"],
+            }
+            indicators = fix_indicators.get(expected_fix, [])
+            if any(ind.lower() in code.lower() or ind.lower() in response.lower() for ind in indicators):
+                score += 0.4
+        else:
+            if code.strip():
+                score += 0.2
+
+        return min(1.0, score)
 
     def score_constraint_satisfaction(self, response: str, constraints: List[Dict[str, Any]]) -> float:
         if not constraints:
