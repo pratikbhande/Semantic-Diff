@@ -119,6 +119,24 @@ def compare_v2(
     )
 
 
+def analyze_models(
+    base_model: str,
+    finetuned_model: str,
+    dimensions: Union[str, List[str]] = "all",
+    tier: str = "quick",
+    device: str = "cpu",
+    adapter_path: str | None = None,
+) -> UnifiedReport:
+    return compare_v2(
+        base=base_model,
+        finetuned=finetuned_model,
+        tier=tier,
+        dimensions=dimensions,
+        device=device,
+        adapter_path=adapter_path,
+    )
+
+
 def load_report(path: str) -> CapabilityReport:
     with open(path) as f:
         data = json.load(f)

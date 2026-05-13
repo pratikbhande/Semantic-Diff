@@ -69,13 +69,38 @@ You can also use the library programmatically in your own scripts or Jupyter not
 from semantic_diff import analyze_models
 
 report = analyze_models(
-    base_model="Qwen/Qwen2.5-3B",
-    finetuned_model="Qwen/Qwen2.5-3B-Instruct",
-    dimensions=["instruction_following", "mathematical_reasoning"],
-    device="cuda"
+    base_model="HuggingFaceTB/SmolLM2-135M",
+    finetuned_model="HuggingFaceTB/SmolLM2-135M-Instruct",
+    dimensions=["reasoning_depth", "mathematical_reasoning"],
+    tier="quick",
+    device="cpu"
 )
 
 print(report.summary)
+```
+
+Or use the lower-level APIs for more control:
+
+```python
+from semantic_diff import compare_v2
+
+report = compare_v2(
+    base="Qwen/Qwen2.5-3B",
+    finetuned="Qwen/Qwen2.5-3B-Instruct",
+    tier="standard",
+    dimensions="all",
+    device="cuda"
+)
+
+# Access specific analysis results
+print(report.summary)
+print(report.top_gains)
+print(report.top_losses)
+print(report.gates)  # CI pass/fail gates
+
+# Save reports
+report.save_html("report.html")
+report.save_json("report.json")
 ```
 
 ## Web UI
